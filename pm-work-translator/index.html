@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PM Work Translator</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <h1>PM Work Translator</h1>
+      <p class="subtitle">Turn messy product notes into structured PM deliverables</p>
+      <div class="mode-toggle" role="tablist" aria-label="App mode">
+        <button type="button" id="mode-translator" class="mode-btn active" role="tab" aria-selected="true">Translator Mode</button>
+        <button type="button" id="mode-prd" class="mode-btn" role="tab" aria-selected="false">PRD Generator Mode</button>
+      </div>
+    </header>
+
+    <main class="main">
+      <section class="input-panel">
+        <label for="raw-notes" class="sr-only">Raw product notes</label>
+        <textarea
+          id="raw-notes"
+          rows="18"
+          placeholder="e.g.&#10;Project: Portal Migration&#10;Problem: Old portal is slow, no mobile.&#10;Goals: Migrate by Q2, zero data loss.&#10;Risks: API timeline may slip.&#10;..."
+          autofocus
+        ></textarea>
+
+        <div class="actions translator-actions">
+          <button type="button" id="btn-translate" class="btn btn-primary">Translate</button>
+          <button type="button" id="btn-sample" class="btn btn-secondary">Load Sample</button>
+          <button type="button" id="btn-clear" class="btn btn-outline">Clear</button>
+        </div>
+        <div class="actions prd-actions hidden">
+          <button type="button" id="btn-generate-prd" class="btn btn-primary">Generate PRD</button>
+          <button type="button" id="btn-sample-prd" class="btn btn-secondary">Load Sample</button>
+          <button type="button" id="btn-clear-prd" class="btn btn-outline">Clear</button>
+        </div>
+      </section>
+
+      <section class="output-panel translator-output">
+        <div id="output-cards" class="output-cards">
+          <div class="output-placeholder" id="output-placeholder">
+            <p>Your structured output will appear here after you click <strong>Translate</strong>.</p>
+            <p>Try <strong>Load Sample</strong> to see an example.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="output-panel prd-output hidden">
+        <div class="prd-actions-bar">
+          <button type="button" id="btn-copy-prd" class="btn btn-outline">Copy PRD</button>
+          <button type="button" id="btn-export-md" class="btn btn-outline">Export as Markdown</button>
+        </div>
+        <div id="prd-document" class="prd-document">
+          <div class="prd-placeholder" id="prd-placeholder">
+            <p>Paste or type your feature notes, then click <strong>Generate PRD</strong> to create a structured PRD draft.</p>
+            <p>Try <strong>Load Sample</strong> to see an example.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>Input is saved locally. No data is sent to any server.</p>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
