@@ -14,6 +14,7 @@
       <div class="mode-toggle" role="tablist" aria-label="App mode">
         <button type="button" id="mode-translator" class="mode-btn active" role="tab" aria-selected="true">Translator Mode</button>
         <button type="button" id="mode-prd" class="mode-btn" role="tab" aria-selected="false">PRD Generator Mode</button>
+        <button type="button" id="mode-ai-prd" class="mode-btn" role="tab" aria-selected="false">AI PRD Generator</button>
       </div>
     </header>
 
@@ -37,6 +38,11 @@
           <button type="button" id="btn-sample-prd" class="btn btn-secondary">Load Sample</button>
           <button type="button" id="btn-clear-prd" class="btn btn-outline">Clear</button>
         </div>
+        <div class="actions ai-prd-actions hidden">
+          <button type="button" id="btn-generate-ai-prd" class="btn btn-primary">Generate AI PRD</button>
+          <button type="button" id="btn-sample-ai-prd" class="btn btn-secondary">Load Sample</button>
+          <button type="button" id="btn-clear-ai-prd" class="btn btn-outline">Clear</button>
+        </div>
       </section>
 
       <section class="output-panel translator-output">
@@ -57,6 +63,27 @@
           <div class="prd-placeholder" id="prd-placeholder">
             <p>Paste or type your feature notes, then click <strong>Generate PRD</strong> to create a structured PRD draft.</p>
             <p>Try <strong>Load Sample</strong> to see an example.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="output-panel ai-prd-output hidden">
+        <div class="prd-actions-bar">
+          <button type="button" id="btn-copy-ai-prd" class="btn btn-outline">Copy PRD</button>
+          <button type="button" id="btn-export-ai-md" class="btn btn-outline">Export Markdown</button>
+        </div>
+        <div id="ai-prd-document" class="prd-document">
+          <div class="ai-prd-placeholder" id="ai-prd-placeholder">
+            <p>Paste or type your rough product notes, then click <strong>Generate AI PRD</strong>.</p>
+            <p>Try <strong>Load Sample</strong> to see an example.</p>
+          </div>
+          <div class="ai-prd-loading hidden" id="ai-prd-loading" aria-live="polite">
+            <div class="ai-prd-spinner"></div>
+            <p>Generating your PRD…</p>
+          </div>
+          <div class="ai-prd-error hidden" id="ai-prd-error">
+            <p class="ai-prd-error-message" id="ai-prd-error-message"></p>
+            <button type="button" id="btn-ai-prd-retry" class="btn btn-primary">Try again</button>
           </div>
         </div>
       </section>

@@ -1,7 +1,7 @@
 /**
  * PM Work Translator - App logic
  * Transforms raw product notes into structured PM deliverables (no external API).
- * Includes Translator Mode and PRD Generator Mode.
+ * Includes Translator Mode, PRD Generator Mode, and AI PRD Generator (mock API for now).
  */
 
 (function () {
@@ -196,8 +196,36 @@ Open Questions:
 - Do we need in-app preferences (e.g. mute by type) in v1?
 - Should we show notifications from all workspaces or only current?`;
 
+  /** Mock AI PRD response for UI/backend integration. Replace with real API call later. */
+  const MOCK_AI_PRD_RESPONSE = {
+    title: 'In-App Notification Center for Web & Mobile',
+    problem: 'Users miss important updates (order status, messages, deadlines) because we only send email. Support tickets show confusion about "where to see alerts" and low engagement with email digests.',
+    background: 'We\'re a B2B platform with web and mobile apps. Email is the only notification channel today. Product and support have requested a centralized in-app notification center for 2+ years. This is a Q2 priority.',
+    goals: '• Let users view and manage all notifications in one place (web and mobile)\n• Support at least: order updates, messages @mention, and deadline reminders\n• Reduce "where is my update?" support tickets by 40%\n• Lay foundation for push notifications in a later phase',
+    nonGoals: '• Push notifications (phase 2)\n• Email digest changes (separate initiative)\n• Custom notification rules by user (future)',
+    usersStakeholders: '• End users: need to see and act on notifications without checking email\n• Support: fewer "I didn\'t get it" tickets\n• Product: single place to measure notification engagement',
+    proposedSolution: 'Add a notification bell icon in the header (web and mobile) that opens a dropdown/panel. List notifications newest first, with read/unread state and optional "Mark all read." Link each item to the relevant object (order, thread, etc.). Use existing event pipeline and a new notifications API read endpoint.',
+    functionalReqs: '• Bell icon in header; badge count for unread\n• List: title, body snippet, timestamp, deep link; max 50 visible, "Load more" if needed\n• Mark as read on open or via action; mark all read\n• Filter or tab: All / Unread (optional for v1)\n• Real-time updates via existing WebSocket where available',
+    nonFunctionalReqs: '• List load < 500ms p95; mark-read < 200ms\n• Accessible (keyboard, screen reader, WCAG 2.1 AA)\n• Works offline: show cached list; sync when back online',
+    risks: '• Backend event pipeline may need scaling if we add more event types\n• Mobile WebSocket usage could affect battery; we\'ll monitor',
+    assumptions: '• Existing auth and tenant context are sufficient for scoping notifications\n• Design will re-use existing list and empty-state patterns\n• One backend team can deliver read API and event wiring in 4–6 weeks',
+    dependencies: '• Backend: notifications read API and event emission\n• Design: final UI for bell, list, empty state\n• Analytics: events for open, click, mark read',
+    successMetrics: '• % of DAU opening notification center at least once (target: 30% within 90 days)\n• Reduction in support tickets containing "notification" or "alert" (target: 40%)\n• Time to first notification read after creation (target: < 24h for 80% of notifications)',
+    openQuestions: '• Do we need in-app preferences (e.g. mute by type) in v1?\n• Should we show notifications from all workspaces or only current?'
+  };
+
+  const AI_PRD_SAMPLE_NOTES = `Rough idea: in-app notification center
+
+We only have email today. Users miss updates, support gets "where do I see this?" all the time. Sales says we look outdated.
+
+Want: one place in the app (web + mobile) to see all notifications - orders, messages, deadlines. Bell icon, list, read/unread. Maybe mark all read.
+Goals: fewer support tickets, one place for alerts, pave the way for push later.
+Out of scope for now: push, changing email digests, custom rules.
+Need: backend read API, design for bell + list, analytics.`;
+
   const elements = {};
   var lastGeneratedPRD = null;
+  var lastGeneratedAIPRD = null;
 
   function getElements() {
     elements.rawNotes = document.getElementById('raw-notes');
@@ -219,6 +247,20 @@ Open Questions:
     elements.btnExportMd = document.getElementById('btn-export-md');
     elements.prdDocument = document.getElementById('prd-document');
     elements.prdPlaceholder = document.getElementById('prd-placeholder');
+    elements.modeAiPrd = document.getElementById('mode-ai-prd');
+    elements.aiPrdActions = document.querySelector('.ai-prd-actions');
+    elements.aiPrdOutput = document.querySelector('.ai-prd-output');
+    elements.btnGenerateAiPrd = document.getElementById('btn-generate-ai-prd');
+    elements.btnSampleAiPrd = document.getElementById('btn-sample-ai-prd');
+    elements.btnClearAiPrd = document.getElementById('btn-clear-ai-prd');
+    elements.btnCopyAiPrd = document.getElementById('btn-copy-ai-prd');
+    elements.btnExportAiMd = document.getElementById('btn-export-ai-md');
+    elements.aiPrdDocument = document.getElementById('ai-prd-document');
+    elements.aiPrdPlaceholder = document.getElementById('ai-prd-placeholder');
+    elements.aiPrdLoading = document.getElementById('ai-prd-loading');
+    elements.aiPrdError = document.getElementById('ai-prd-error');
+    elements.aiPrdErrorMessage = document.getElementById('ai-prd-error-message');
+    elements.btnAiPrdRetry = document.getElementById('btn-ai-prd-retry');
   }
 
   function getSectionForLinePRD(line) {
@@ -616,19 +658,168 @@ Open Questions:
     URL.revokeObjectURL(url);
   }
 
+  /**
+   * Simulates an AI API call. Replace with real fetch() when backend is ready.
+   * To test error state, include "simulate fail" in your notes.
+   */
+  function mockGenerateAIPRD(notes) {
+    return new Promise(function (resolve, reject) {
+      var delay = 1500 + Math.random() * 500;
+      setTimeout(function () {
+        if (notes && notes.toLowerCase().indexOf('simulate fail') !== -1) {
+          reject(new Error('Simulated failure: API unavailable. Remove "simulate fail" from your notes to succeed.'));
+          return;
+        }
+        resolve(MOCK_AI_PRD_RESPONSE);
+      }, delay);
+    });
+  }
+
+  function showAIPRDLoading(show) {
+    if (show && elements.aiPrdDocument) {
+      elements.aiPrdDocument.innerHTML = '';
+      if (elements.aiPrdLoading) elements.aiPrdDocument.appendChild(elements.aiPrdLoading);
+    }
+    if (elements.aiPrdPlaceholder) elements.aiPrdPlaceholder.classList.toggle('hidden', show);
+    if (elements.aiPrdLoading) elements.aiPrdLoading.classList.toggle('hidden', !show);
+    if (elements.aiPrdError) elements.aiPrdError.classList.add('hidden');
+    if (elements.btnGenerateAiPrd) elements.btnGenerateAiPrd.disabled = show;
+  }
+
+  function showAIPRDError(message) {
+    if (elements.aiPrdDocument) {
+      elements.aiPrdDocument.innerHTML = '';
+      if (elements.aiPrdError) elements.aiPrdDocument.appendChild(elements.aiPrdError);
+    }
+    if (elements.aiPrdPlaceholder) elements.aiPrdPlaceholder.classList.add('hidden');
+    if (elements.aiPrdLoading) elements.aiPrdLoading.classList.add('hidden');
+    if (elements.aiPrdError) elements.aiPrdError.classList.remove('hidden');
+    if (elements.aiPrdErrorMessage) elements.aiPrdErrorMessage.textContent = message || 'Something went wrong. Please try again.';
+    if (elements.btnGenerateAiPrd) elements.btnGenerateAiPrd.disabled = false;
+  }
+
+  function runGenerateAIPRD() {
+    var raw = (elements.rawNotes && elements.rawNotes.value) || '';
+    if (!raw.trim()) {
+      showAIPRDError('Please enter or paste some product notes first.');
+      if (elements.aiPrdPlaceholder) {
+        elements.aiPrdPlaceholder.classList.remove('hidden');
+        elements.aiPrdPlaceholder.innerHTML = '<p>Paste or type your rough product notes, then click <strong>Generate AI PRD</strong>.</p>';
+      }
+      if (elements.aiPrdError) elements.aiPrdError.classList.add('hidden');
+      return;
+    }
+    showAIPRDLoading(true);
+    mockGenerateAIPRD(raw)
+      .then(function (prd) {
+        lastGeneratedAIPRD = prd;
+        renderAIPRD(prd);
+        if (elements.aiPrdPlaceholder) elements.aiPrdPlaceholder.classList.add('hidden');
+        if (elements.aiPrdLoading) elements.aiPrdLoading.classList.add('hidden');
+        if (elements.aiPrdError) elements.aiPrdError.classList.add('hidden');
+        if (elements.btnGenerateAiPrd) elements.btnGenerateAiPrd.disabled = false;
+      })
+      .catch(function (err) {
+        showAIPRDError(err && err.message ? err.message : 'The request failed. Please try again.');
+      });
+  }
+
+  function renderAIPRD(prd) {
+    if (!elements.aiPrdDocument) return;
+    var wrap = document.createElement('div');
+    wrap.className = 'prd-content';
+    var html = '';
+    PRD_SECTION_IDS.forEach(function (id) {
+      var label = PRD_SECTION_LABELS[id];
+      var body = (prd[id] != null && prd[id] !== '') ? String(prd[id]) : '(None)';
+      if (id === 'title') {
+        html += '<h1 class="prd-doc-title">' + escapeHtml(body.replace(/^[•\-*]\s*/, '').trim() || 'Untitled') + '</h1>';
+      } else {
+        html += '<div class="prd-section" data-prd-section="' + id + '">';
+        html += '<h2 class="prd-section-title">' + escapeHtml(label) + '</h2>';
+        html += '<div class="prd-section-body">' + formatCardBody(body) + '</div>';
+        html += '</div>';
+      }
+    });
+    wrap.innerHTML = html;
+    elements.aiPrdDocument.innerHTML = '';
+    elements.aiPrdDocument.appendChild(wrap);
+  }
+
+  function getAIPRDAsPlainText() {
+    if (!lastGeneratedAIPRD) return '';
+    var parts = [];
+    PRD_SECTION_IDS.forEach(function (id) {
+      var label = PRD_SECTION_LABELS[id];
+      var body = (lastGeneratedAIPRD[id] != null ? String(lastGeneratedAIPRD[id]) : '').trim().replace(/^[•\-*]\s*/gm, '- ');
+      parts.push(label + '\n' + (body || '(None)') + '\n');
+    });
+    return parts.join('\n');
+  }
+
+  function getAIPRDAsMarkdown() {
+    if (!lastGeneratedAIPRD) return '';
+    var parts = [];
+    PRD_SECTION_IDS.forEach(function (id) {
+      var label = PRD_SECTION_LABELS[id];
+      var body = (lastGeneratedAIPRD[id] != null ? String(lastGeneratedAIPRD[id]) : '').trim();
+      if (id === 'title') {
+        parts.push('# ' + (body.replace(/^[•\-*]\s*/, '') || 'Untitled') + '\n');
+      } else {
+        parts.push('## ' + label + '\n\n');
+        parts.push(body ? body.replace(/^[•\-*]\s*/gm, '- ') + '\n\n' : '(None)\n\n');
+      }
+    });
+    return parts.join('');
+  }
+
+  function copyAIPRD() {
+    var text = getAIPRDAsPlainText();
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(
+      function () {
+        var btn = elements.btnCopyAiPrd;
+        if (btn) { btn.textContent = 'Copied!'; setTimeout(function () { btn.textContent = 'Copy PRD'; }, 2000); }
+      },
+      function () {
+        if (elements.btnCopyAiPrd) elements.btnCopyAiPrd.textContent = 'Copy failed';
+      }
+    );
+  }
+
+  function exportAIPRDMarkdown() {
+    var md = getAIPRDAsMarkdown();
+    if (!md) return;
+    var blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'prd-draft.md';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   function switchMode(mode) {
     var isTranslator = mode === 'translator';
+    var isPrd = mode === 'prd';
+    var isAiPrd = mode === 'aiPrd';
     if (elements.translatorActions) elements.translatorActions.classList.toggle('hidden', !isTranslator);
-    if (elements.prdActions) elements.prdActions.classList.toggle('hidden', isTranslator);
+    if (elements.prdActions) elements.prdActions.classList.toggle('hidden', !isPrd);
+    if (elements.aiPrdActions) elements.aiPrdActions.classList.toggle('hidden', !isAiPrd);
     if (elements.translatorOutput) elements.translatorOutput.classList.toggle('hidden', !isTranslator);
-    if (elements.prdOutput) elements.prdOutput.classList.toggle('hidden', isTranslator);
+    if (elements.prdOutput) elements.prdOutput.classList.toggle('hidden', !isPrd);
+    if (elements.aiPrdOutput) elements.aiPrdOutput.classList.toggle('hidden', !isAiPrd);
     if (elements.modeTranslator) {
       elements.modeTranslator.classList.toggle('active', isTranslator);
       elements.modeTranslator.setAttribute('aria-selected', isTranslator ? 'true' : 'false');
     }
     if (elements.modePrd) {
-      elements.modePrd.classList.toggle('active', !isTranslator);
-      elements.modePrd.setAttribute('aria-selected', !isTranslator ? 'true' : 'false');
+      elements.modePrd.classList.toggle('active', isPrd);
+      elements.modePrd.setAttribute('aria-selected', isPrd ? 'true' : 'false');
+    }
+    if (elements.modeAiPrd) {
+      elements.modeAiPrd.classList.toggle('active', isAiPrd);
+      elements.modeAiPrd.setAttribute('aria-selected', isAiPrd ? 'true' : 'false');
     }
     try { localStorage.setItem(MODE_STORAGE_KEY, mode); } catch (e) {}
   }
@@ -667,6 +858,29 @@ Open Questions:
     saveInput();
   }
 
+  function loadSampleAIPRD() {
+    if (elements.rawNotes) elements.rawNotes.value = AI_PRD_SAMPLE_NOTES;
+    saveInput();
+    runGenerateAIPRD();
+  }
+
+  function clearAllAIPRD() {
+    if (elements.rawNotes) elements.rawNotes.value = '';
+    lastGeneratedAIPRD = null;
+    if (elements.aiPrdPlaceholder) {
+      elements.aiPrdPlaceholder.classList.remove('hidden');
+      elements.aiPrdPlaceholder.innerHTML = '<p>Paste or type your rough product notes, then click <strong>Generate AI PRD</strong>.</p><p>Try <strong>Load Sample</strong> to see an example.</p>';
+    }
+    if (elements.aiPrdLoading) elements.aiPrdLoading.classList.add('hidden');
+    if (elements.aiPrdError) elements.aiPrdError.classList.add('hidden');
+    if (elements.aiPrdDocument) {
+      elements.aiPrdDocument.innerHTML = '';
+      elements.aiPrdDocument.appendChild(elements.aiPrdPlaceholder);
+    }
+    if (elements.btnGenerateAiPrd) elements.btnGenerateAiPrd.disabled = false;
+    saveInput();
+  }
+
   function saveInput() {
     try {
       const value = elements.rawNotes ? elements.rawNotes.value : '';
@@ -686,7 +900,7 @@ Open Questions:
     loadSavedInput();
     var savedMode = 'translator';
     try { savedMode = localStorage.getItem(MODE_STORAGE_KEY) || 'translator'; } catch (e) {}
-    if (savedMode !== 'translator' && savedMode !== 'prd') savedMode = 'translator';
+    if (savedMode !== 'translator' && savedMode !== 'prd' && savedMode !== 'aiPrd') savedMode = 'translator';
     switchMode(savedMode);
 
     if (elements.btnTranslate) elements.btnTranslate.addEventListener('click', runTranslate);
@@ -696,12 +910,20 @@ Open Questions:
 
     if (elements.modeTranslator) elements.modeTranslator.addEventListener('click', function () { switchMode('translator'); });
     if (elements.modePrd) elements.modePrd.addEventListener('click', function () { switchMode('prd'); });
+    if (elements.modeAiPrd) elements.modeAiPrd.addEventListener('click', function () { switchMode('aiPrd'); });
 
     if (elements.btnGeneratePrd) elements.btnGeneratePrd.addEventListener('click', runGeneratePRD);
     if (elements.btnSamplePrd) elements.btnSamplePrd.addEventListener('click', loadSamplePRD);
     if (elements.btnClearPrd) elements.btnClearPrd.addEventListener('click', clearAllPRD);
     if (elements.btnCopyPrd) elements.btnCopyPrd.addEventListener('click', copyPRD);
     if (elements.btnExportMd) elements.btnExportMd.addEventListener('click', exportPRDMarkdown);
+
+    if (elements.btnGenerateAiPrd) elements.btnGenerateAiPrd.addEventListener('click', runGenerateAIPRD);
+    if (elements.btnSampleAiPrd) elements.btnSampleAiPrd.addEventListener('click', loadSampleAIPRD);
+    if (elements.btnClearAiPrd) elements.btnClearAiPrd.addEventListener('click', clearAllAIPRD);
+    if (elements.btnCopyAiPrd) elements.btnCopyAiPrd.addEventListener('click', copyAIPRD);
+    if (elements.btnExportAiMd) elements.btnExportAiMd.addEventListener('click', exportAIPRDMarkdown);
+    if (elements.btnAiPrdRetry) elements.btnAiPrdRetry.addEventListener('click', runGenerateAIPRD);
   }
 
   if (document.readyState === 'loading') {
