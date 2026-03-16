@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-gray-950">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PM Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <style>
+    .fade-in { animation: fadeIn 0.15s ease-in; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .modal-backdrop { backdrop-filter: blur(4px); }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #374151; border-radius: 3px; }
+    .status-pill { @apply px-2 py-0.5 rounded-full text-xs font-medium; }
+  </style>
+</head>
+<body class="h-full text-gray-100 font-sans" id="app">
+
+<!-- ═══════════════════════════════════════ APP SHELL ═══════════════════════════════════════ -->
+<div class="flex h-screen overflow-hidden bg-gray-950">
+
+  <!-- SIDEBAR -->
+  <aside class="w-60 flex-shrink-0 bg-gray-900 border-r border-gray-800 flex flex-col">
+    <div class="px-5 py-4 border-b border-gray-800">
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center text-sm font-bold">P</div>
+        <span class="font-semibold text-white text-sm">PM Dashboard</span>
+      </div>
+    </div>
+    <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+      <button onclick="setView('overview')" data-nav="overview"
+        class="nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        Overview
+      </button>
+      <button onclick="setView('initiatives')" data-nav="initiatives"
+        class="nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        Initiatives
+      </button>
+      <button onclick="setView('epics')" data-nav="epics"
+        class="nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+        Epics
+      </button>
+      <button onclick="setView('stories')" data-nav="stories"
+        class="nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+        Stories
+      </button>
+      <button onclick="setView('sprints')" data-nav="sprints"
+        class="nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+        Sprint Velocity
+      </button>
+    </nav>
+    <div class="px-3 pb-4">
+      <button onclick="resetData()" class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-gray-500 hover:text-gray-300 hover:bg-gray-800 transition-colors">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        Reset Demo Data
+      </button>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 overflow-y-auto bg-gray-950">
+    <div id="content" class="min-h-full"></div>
+  </main>
+</div>
+
+<!-- ═══════════════════════════════════════ MODAL ═══════════════════════════════════════ -->
+<div id="modal" class="hidden fixed inset-0 z-50 modal-backdrop bg-black/60 flex items-center justify-center p-4">
+  <div id="modal-box" class="bg-gray-900 border border-gray-700 rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto fade-in">
+    <div class="flex items-center justify-between px-6 py-4 border-b border-gray-800">
+      <h3 id="modal-title" class="text-base font-semibold text-white"></h3>
+      <button onclick="closeModal()" class="text-gray-500 hover:text-white transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div id="modal-body" class="px-6 py-5"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ SCRIPT ═══════════════════════════════════════ -->
+<script>
+// ─────────────────────────────────────── STATE ───────────────────────────────────────
+
+const STORAGE_KEY = 'pm_dashboard_v1'
+
+const STATUS_COLORS = {
+  backlog:     'bg-gray-700 text-gray-300',
+  'in-progress': 'bg-blue-900 text-blue-300',
+  review:      'bg-yellow-900 text-yellow-300',
+  done:        'bg-green-900 text-green-300',
+  cancelled:   'bg-red-900 text-red-400',
+  planning:    'bg-purple-900 text-purple-300',
+}
+
+const PRIORITY_COLORS = {
+  critical: 'text-red-400',
+  high:     'text-orange-400',
+  medium:   'text-yellow-400',
+  low:      'text-blue-400',
+}
+
+const PRIORITY_ICONS = {
+  critical: '🔴',
+  high:     '🟠',
+  medium:   '🟡',
+  low:      '🔵',
+}
+
+const FIB = [1, 2, 3, 5, 8, 13, 21]
+
+let state = { initiatives: [], epics: [], stories: [], sprints: [] }
+let currentView = 'overview'
+let velocityChart = null
+
+// ─────────────────────────────────────── PERSISTENCE ───────────────────────────────────────
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY)
+    if (saved) { state = JSON.parse(saved); return }
+  } catch(e) {}
+  seedDemoData()
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+}
+
+function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2)
+}
+
+// ─────────────────────────────────────── SEED DATA ───────────────────────────────────────
+
+function seedDemoData() {
+  const now = Date.now()
+
+  state.initiatives = [
+    { id: 'i1', name: 'Platform Modernization', description: 'Migrate legacy monolith to microservices architecture.', status: 'in-progress', quarter: 'Q2 2026', owner: 'Alice Chen' },
+    { id: 'i2', name: 'Growth & Monetization', description: 'Launch subscription tiers and self-serve billing.', status: 'planning', quarter: 'Q3 2026', owner: 'Bob Kim' },
+    { id: 'i3', name: 'Developer Experience', description: 'Reduce onboarding time and improve API ergonomics.', status: 'backlog', quarter: 'Q4 2026', owner: 'Cara Liu' },
+  ]
+
+  state.epics = [
+    { id: 'e1', initiativeId: 'i1', name: 'Auth Overhaul', description: 'Replace session-based auth with JWT + OAuth2.', status: 'in-progress', points: 34 },
+    { id: 'e2', initiativeId: 'i1', name: 'API Gateway', description: 'Deploy Kong-based gateway with rate limiting.', status: 'backlog', points: 21 },
+    { id: 'e3', initiativeId: 'i2', name: 'Stripe Integration', description: 'Wire up subscriptions, webhooks, and portal.', status: 'planning', points: 13 },
+    { id: 'e4', initiativeId: 'i2', name: 'Billing Dashboard', description: 'Self-serve plan management UI.', status: 'backlog', points: 21 },
+    { id: 'e5', initiativeId: 'i3', name: 'SDK v2', description: 'TypeScript-first SDK with tree-shaking.', status: 'backlog', points: 34 },
+  ]
+
+  state.stories = [
+    { id: 's1', epicId: 'e1', title: 'JWT token generation endpoint', status: 'done', points: 5, priority: 'high', sprintId: 'sp1' },
+    { id: 's2', epicId: 'e1', title: 'Refresh token rotation logic', status: 'done', points: 8, priority: 'high', sprintId: 'sp1' },
+    { id: 's3', epicId: 'e1', title: 'Google OAuth provider', status: 'in-progress', points: 5, priority: 'high', sprintId: 'sp2' },
+    { id: 's4', epicId: 'e1', title: 'Session migration script', status: 'review', points: 8, priority: 'critical', sprintId: 'sp2' },
+    { id: 's5', epicId: 'e1', title: 'Auth middleware for all routes', status: 'backlog', points: 3, priority: 'medium', sprintId: null },
+    { id: 's6', epicId: 'e2', title: 'Kong gateway setup', status: 'backlog', points: 8, priority: 'medium', sprintId: null },
+    { id: 's7', epicId: 'e3', title: 'Stripe customer creation', status: 'backlog', points: 3, priority: 'high', sprintId: null },
+    { id: 's8', epicId: 'e3', title: 'Checkout session API route', status: 'backlog', points: 5, priority: 'high', sprintId: null },
+    { id: 's9', epicId: 'e3', title: 'Webhook handler with idempotency', status: 'backlog', points: 5, priority: 'critical', sprintId: null },
+  ]
+
+  state.sprints = [
+    { id: 'sp1', name: 'Sprint 1', goal: 'Complete JWT foundation', startDate: '2026-01-06', endDate: '2026-01-17', committed: 26, completed: 24 },
+    { id: 'sp2', name: 'Sprint 2', goal: 'OAuth + migration prep', startDate: '2026-01-20', endDate: '2026-01-31', committed: 28, completed: 28 },
+    { id: 'sp3', name: 'Sprint 3', goal: 'Gateway spike + auth hardening', startDate: '2026-02-03', endDate: '2026-02-14', committed: 30, completed: 27 },
+    { id: 'sp4', name: 'Sprint 4', goal: 'Stripe integration v1', startDate: '2026-02-17', endDate: '2026-02-28', committed: 25, completed: 25 },
+    { id: 'sp5', name: 'Sprint 5', goal: 'Billing UI + SDK kickoff', startDate: '2026-03-03', endDate: '2026-03-14', committed: 32, completed: 30 },
+    { id: 'sp6', name: 'Sprint 6', goal: 'Current sprint', startDate: '2026-03-17', endDate: '2026-03-28', committed: 29, completed: null },
+  ]
+
+  saveState()
+}
+
+function resetData() {
+  if (!confirm('Reset to demo data? All changes will be lost.')) return
+  localStorage.removeItem(STORAGE_KEY)
+  seedDemoData()
+  render()
+}
+
+// ─────────────────────────────────────── ROUTING ───────────────────────────────────────
+
+function setView(view) {
+  currentView = view
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    const active = btn.dataset.nav === view
+    btn.className = btn.className.replace(/bg-\S+|text-\S+/g, '')
+    btn.classList.add(...(active
+      ? ['bg-indigo-600/20', 'text-indigo-400']
+      : ['text-gray-400', 'hover:bg-gray-800', 'hover:text-white']
+    ))
+  })
+  render()
+}
+
+function render() {
+  if (velocityChart) { velocityChart.destroy(); velocityChart = null }
+  const views = { overview: renderOverview, initiatives: renderInitiatives, epics: renderEpics, stories: renderStories, sprints: renderSprints }
+  document.getElementById('content').innerHTML = (views[currentView] || renderOverview)()
+  if (currentView === 'overview' || currentView === 'sprints') initChart()
+}
+
+// ─────────────────────────────────────── HELPERS ───────────────────────────────────────
+
+function statusPill(status) {
+  const c = STATUS_COLORS[status] || 'bg-gray-700 text-gray-300'
+  return `<span class="status-pill ${c}">${status}</span>`
+}
+
+function priorityBadge(p) {
+  return `<span class="${PRIORITY_COLORS[p] || 'text-gray-400'} text-xs font-medium">${PRIORITY_ICONS[p] || ''} ${p}</span>`
+}
+
+function pointsBadge(n) {
+  return `<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-gray-800 text-xs font-bold text-gray-300">${n}</span>`
+}
+
+function epicName(epicId) {
+  const e = state.epics.find(x => x.id === epicId)
+  return e ? e.name : '—'
+}
+
+function initiativeName(initId) {
+  const i = state.initiatives.find(x => x.id === initId)
+  return i ? i.name : '—'
+}
+
+function completionPct(items) {
+  if (!items.length) return 0
+  return Math.round(items.filter(s => s.status === 'done').length / items.length * 100)
+}
+
+function progressBar(pct, color = 'bg-indigo-500') {
+  return `<div class="h-1.5 w-full bg-gray-800 rounded-full overflow-hidden">
+    <div class="${color} h-full rounded-full transition-all" style="width:${pct}%"></div>
+  </div>`
+}
+
+function avgVelocity() {
+  const completed = state.sprints.filter(s => s.completed !== null)
+  if (!completed.length) return 0
+  return Math.round(completed.reduce((a, s) => a + s.completed, 0) / completed.length)
+}
+
+// ─────────────────────────────────────── OVERVIEW VIEW ───────────────────────────────────────
+
+function renderOverview() {
+  const totalStories = state.stories.length
+  const doneStories = state.stories.filter(s => s.status === 'done').length
+  const inProgressStories = state.stories.filter(s => s.status === 'in-progress').length
+  const totalPoints = state.stories.reduce((a, s) => a + (s.points || 0), 0)
+  const donePoints = state.stories.filter(s => s.status === 'done').reduce((a, s) => a + (s.points || 0), 0)
+  const currentSprint = state.sprints.find(s => s.completed === null) || state.sprints[state.sprints.length - 1]
+  const vel = avgVelocity()
+
+  return `
+  <div class="p-8 fade-in">
+    <div class="mb-8">
+      <h1 class="text-2xl font-bold text-white">Overview</h1>
+      <p class="text-sm text-gray-400 mt-1">Product health at a glance — ${new Date().toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric', year:'numeric' })}</p>
+    </div>
+
+    <!-- KPI cards -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      ${kpiCard('Initiatives', state.initiatives.length, state.initiatives.filter(i=>i.status==='in-progress').length + ' active', '⚡')}
+      ${kpiCard('Epics', state.epics.length, state.epics.filter(e=>e.status==='in-progress').length + ' in progress', '📦')}
+      ${kpiCard('Stories', totalStories, doneStories + ' done · ' + inProgressStories + ' in flight', '📋')}
+      ${kpiCard('Avg Velocity', vel + ' pts', 'per sprint', '📈')}
+    </div>
+
+    <!-- Charts row -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+      <div class="lg:col-span-2 bg-gray-900 border border-gray-800 rounded-2xl p-5">
+        <h2 class="text-sm font-semibold text-gray-300 mb-4">Sprint Velocity</h2>
+        <div class="relative h-52"><canvas id="velocityChart"></canvas></div>
+      </div>
+      <div class="bg-gray-900 border border-gray-800 rounded-2xl p-5">
+        <h2 class="text-sm font-semibold text-gray-300 mb-4">Story Status Distribution</h2>
+        <div class="space-y-3 mt-2">
+          ${statusDistBar(state.stories)}
+        </div>
+      </div>
+    </div>
+
+    <!-- Initiatives progress -->
+    <div class="bg-gray-900 border border-gray-800 rounded-2xl p-5 mb-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-sm font-semibold text-gray-300">Initiative Progress</h2>
+        <button onclick="setView('initiatives')" class="text-xs text-indigo-400 hover:text-indigo-300">View all →</button>
+      </div>
+      <div class="space-y-4">
+        ${state.initiatives.map(init => {
+          const epics = state.epics.filter(e => e.initiativeId === init.id)
+          const stories = state.stories.filter(s => epics.some(e => e.id === s.epicId))
+          const pct = completionPct(stories)
+          return `
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-medium text-white">${init.name}</span>
+                ${statusPill(init.status)}
+              </div>
+              <span class="text-xs text-gray-400">${pct}% · ${stories.filter(s=>s.status==='done').length}/${stories.length} stories</span>
+            </div>
+            ${progressBar(pct, pct === 100 ? 'bg-green-500' : 'bg-indigo-500')}
+          </div>`
+        }).join('')}
+      </div>
+    </div>
+
+    <!-- Current Sprint -->
+    ${currentSprint ? `
+    <div class="bg-gray-900 border border-gray-800 rounded-2xl p-5">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="text-sm font-semibold text-gray-300">${currentSprint.name}</h2>
+          <p class="text-xs text-gray-500 mt-0.5">${currentSprint.goal}</p>
+        </div>
+        <div class="text-right">
+          <div class="text-lg font-bold text-white">${currentSprint.completed ?? '–'}/${currentSprint.committed}<span class="text-xs text-gray-500 font-normal ml-1">pts</span></div>
+          <div class="text-xs text-gray-500">${currentSprint.startDate} → ${currentSprint.endDate}</div>
+        </div>
+      </div>
+      ${currentSprint.completed !== null ? progressBar(Math.round(currentSprint.completed/currentSprint.committed*100)) : `<div class="text-xs text-gray-500">Sprint in progress…</div>`}
+    </div>` : ''}
+  </div>`
+}
+
+function kpiCard(label, value, sub, icon) {
+  return `
+  <div class="bg-gray-900 border border-gray-800 rounded-2xl p-5">
+    <div class="flex items-start justify-between">
+      <div>
+        <p class="text-xs text-gray-500 font-medium uppercase tracking-wide">${label}</p>
+        <p class="text-3xl font-bold text-white mt-1">${value}</p>
+        <p class="text-xs text-gray-400 mt-1">${sub}</p>
+      </div>
+      <span class="text-2xl">${icon}</span>
+    </div>
+  </div>`
+}
+
+function statusDistBar(stories) {
+  const statuses = ['done', 'in-progress', 'review', 'backlog', 'cancelled']
+  const total = stories.length || 1
+  return statuses.map(s => {
+    const count = stories.filter(x => x.status === s).length
+    const pct = Math.round(count / total * 100)
+    if (count === 0) return ''
+    return `
+    <div>
+      <div class="flex justify-between text-xs mb-1">
+        <span class="text-gray-400 capitalize">${s}</span>
+        <span class="text-gray-500">${count} (${pct}%)</span>
+      </div>
+      ${progressBar(pct, s === 'done' ? 'bg-green-500' : s === 'in-progress' ? 'bg-blue-500' : s === 'review' ? 'bg-yellow-500' : 'bg-gray-600')}
+    </div>`
+  }).join('')
+}
+
+// ─────────────────────────────────────── INITIATIVES VIEW ───────────────────────────────────────
+
+function renderInitiatives() {
+  return `
+  <div class="p-8 fade-in">
+    <div class="flex items-center justify-between mb-8">
+      <div>
+        <h1 class="text-2xl font-bold text-white">Initiatives</h1>
+        <p class="text-sm text-gray-400 mt-1">Top-level strategic bets mapped to quarters</p>
+      </div>
+      <button onclick="openInitiativeModal()" class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        New Initiative
+      </button>
+    </div>
+    <div class="grid grid-cols-1 gap-4">
+      ${state.initiatives.map(init => {
+        const epics = state.epics.filter(e => e.initiativeId === init.id)
+        const stories = state.stories.filter(s => epics.some(e => e.id === s.epicId))
+        const pct = completionPct(stories)
+        const totalPoints = epics.reduce((a, e) => a + (e.points || 0), 0)
+        return `
+        <div class="bg-gray-900 border border-gray-800 rounded-2xl p-5 hover:border-gray-700 transition-colors group">
+          <div class="flex items-start justify-between gap-4">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-3 mb-1">
+                <h3 class="text-base font-semibold text-white">${init.name}</h3>
+                ${statusPill(init.status)}
+              </div>
+              <p class="text-sm text-gray-400 mb-3">${init.description}</p>
+              <div class="flex items-center gap-4 text-xs text-gray-500 mb-3">
+                <span>📅 ${init.quarter}</span>
+                <span>👤 ${init.owner}</span>
+                <span>📦 ${epics.length} epics</span>
+                <span>📋 ${stories.length} stories · ${totalPoints} pts</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <div class="flex-1">${progressBar(pct, pct === 100 ? 'bg-green-500' : 'bg-indigo-500')}</div>
+                <span class="text-xs text-gray-400 whitespace-nowrap">${pct}%</span>
+              </div>
+            </div>
+            <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+              <button onclick="openInitiativeModal('${init.id}')" class="p-1.5 rounded-lg hover:bg-gray-800 text-gray-400 hover:text-white transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+              </button>
+              <button onclick="deleteItem('initiatives','${init.id}')" class="p-1.5 rounded-lg hover:bg-red-900/30 text-gray-400 hover:text-red-400 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>`
+      }).join('')}
+      ${state.initiatives.length === 0 ? emptyState('No initiatives yet', 'Create your first strategic initiative to get started.') : ''}
+    </div>
+  </div>`
+}
+
+// ─────────────────────────────────────── EPICS VIEW ───────────────────────────────────────
+
+function renderEpics() {
+  const grouped = {}
+  state.initiatives.forEach(i => { grouped[i.id] = { init: i, epics: [] } })
+  grouped['_none'] = { init: { name: 'No Initiative' }, epics: [] }
+  state.epics.forEach(e => {
+    const key = e.initiativeId && grouped[e.initiativeId] ? e.initiativeId : '_none'
+    grouped[key].epics.push(e)
+  })
+
+  return `
+  <div class="p-8 fade-in">
+    <div class="flex items-center justify-between mb-8">
+      <div>
+        <h1 class="text-2xl font-bold text-white">Epics</h1>
+        <p class="text-sm text-gray-400 mt-1">Grouped by initiative</p>
+      </div>
+      <button onclick="openEpicModal()" class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        New Epic
+      </button>
+    </div>
+    ${Object.values(grouped).filter(g => g.epics.length > 0).map(group => `
+      <div class="mb-8">
+        <h2 class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">${group.init.name}</h2>
+        <div class="space-y-3">
+          ${group.epics.map(epic => {
+            const stories = state.stories.filter(s => s.epicId === epic.id)
+            const pct = completionPct(stories)
+            return `
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-4 hover:border-gray-700 transition-colors group">
+              <div class="flex items-start justify-between gap-4">
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="text-sm font-semibold text-white">${epic.name}</span>
+                    ${statusPill(epic.status)}
+                    ${pointsBadge(epic.points)}
+                  </div>
+                  <p class="text-xs text-gray-400 mb-2">${epic.description}</p>
+                  <div class="flex items-center gap-3">
+                    <span class="text-xs text-gray-500">${stories.length} stories</span>
+                    <div class="flex-1 max-w-48">${progressBar(pct)}</div>
+                    <span class="text-xs text-gray-400">${pct}%</span>
+                  </div>
+                </div>
+                <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <button onclick="openEpicModal('${epic.id}')" class="p-1.5 rounded-lg hover:bg-gray-800 text-gray-400 hover:text-white transition-colors">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                  </button>
+                  <button onclick="deleteItem('epics','${epic.id}')" class="p-1.5 rounded-lg hover:bg-red-900/30 text-gray-400 hover:text-red-400 transition-colors">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>`
+          }).join('')}
+        </div>
+      </div>`).join('')}
+    ${state.epics.length === 0 ? emptyState('No epics yet', 'Break down your initiatives into epics.') : ''}
+  </div>`
+}
+
+// ─────────────────────────────────────── STORIES VIEW ───────────────────────────────────────
+
+function renderStories() {
+  const epics = state.epics
+  const currentSprintId = (state.sprints.find(s => s.completed === null) || {}).id
+
+  return `
+  <div class="p-8 fade-in">
+    <div class="flex items-center justify-between mb-6">
+      <div>
+        <h1 class="text-2xl font-bold text-white">Stories</h1>
+        <p class="text-sm text-gray-400 mt-1">Full backlog — ${state.stories.length} total</p>
+      </div>
+      <button onclick="openStoryModal()" class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        New Story
+      </button>
+    </div>
+
+    <!-- Filters -->
+    <div class="flex gap-2 mb-6 flex-wrap">
+      ${['all','backlog','in-progress','review','done'].map(s => `
+        <button onclick="filterStories('${s}')" data-filter="${s}"
+          class="filter-btn text-xs px-3 py-1.5 rounded-full border border-gray-700 text-gray-400 hover:border-gray-600 hover:text-white transition-colors">
+          ${s === 'all' ? 'All' : s}
+        </button>`).join('')}
+    </div>
+
+    <!-- Table -->
+    <div class="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="border-b border-gray-800 text-xs text-gray-500 uppercase tracking-wide">
+            <th class="text-left px-4 py-3 font-medium">Title</th>
+            <th class="text-left px-4 py-3 font-medium">Epic</th>
+            <th class="text-left px-4 py-3 font-medium">Status</th>
+            <th class="text-left px-4 py-3 font-medium">Priority</th>
+            <th class="text-center px-4 py-3 font-medium">Pts</th>
+            <th class="text-left px-4 py-3 font-medium">Sprint</th>
+            <th class="px-4 py-3"></th>
+          </tr>
+        </thead>
+        <tbody id="stories-tbody">
+          ${renderStoryRows(state.stories)}
+        </tbody>
+      </table>
+    </div>
+  </div>`
+}
+
+function renderStoryRows(stories) {
+  if (!stories.length) return `<tr><td colspan="7" class="text-center py-12 text-gray-500">No stories found</td></tr>`
+  return stories.map(story => {
+    const sprint = story.sprintId ? state.sprints.find(s => s.id === story.sprintId) : null
+    return `
+    <tr class="border-b border-gray-800/50 hover:bg-gray-800/30 group transition-colors">
+      <td class="px-4 py-3">
+        <span class="text-white font-medium">${story.title}</span>
+      </td>
+      <td class="px-4 py-3 text-gray-400 text-xs">${epicName(story.epicId)}</td>
+      <td class="px-4 py-3">${statusPill(story.status)}</td>
+      <td class="px-4 py-3">${priorityBadge(story.priority)}</td>
+      <td class="px-4 py-3 text-center">${pointsBadge(story.points)}</td>
+      <td class="px-4 py-3 text-xs text-gray-400">${sprint ? sprint.name : '<span class="text-gray-600">Backlog</span>'}</td>
+      <td class="px-4 py-3">
+        <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity justify-end">
+          <button onclick="openStoryModal('${story.id}')" class="p-1 rounded hover:bg-gray-700 text-gray-400 hover:text-white">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+          </button>
+          <button onclick="deleteItem('stories','${story.id}')" class="p-1 rounded hover:bg-red-900/30 text-gray-400 hover:text-red-400">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          </button>
+        </div>
+      </td>
+    </tr>`
+  }).join('')
+}
+
+function filterStories(status) {
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    const active = btn.dataset.filter === status
+    btn.className = btn.className.replace(/bg-indigo-\S+|border-indigo-\S+|text-indigo-\S+|text-gray-\d+|border-gray-\d+/g, '')
+    btn.classList.add(...(active
+      ? ['bg-indigo-600/20', 'border-indigo-500', 'text-indigo-400']
+      : ['border-gray-700', 'text-gray-400']
+    ))
+  })
+  const filtered = status === 'all' ? state.stories : state.stories.filter(s => s.status === status)
+  document.getElementById('stories-tbody').innerHTML = renderStoryRows(filtered)
+}
+
+// ─────────────────────────────────────── SPRINTS VIEW ───────────────────────────────────────
+
+function renderSprints() {
+  const vel = avgVelocity()
+  const completedSprints = state.sprints.filter(s => s.completed !== null)
+  const reliability = completedSprints.length
+    ? Math.round(completedSprints.reduce((a, s) => a + (s.completed / s.committed), 0) / completedSprints.length * 100)
+    : 0
+
+  return `
+  <div class="p-8 fade-in">
+    <div class="flex items-center justify-between mb-8">
+      <div>
+        <h1 class="text-2xl font-bold text-white">Sprint Velocity</h1>
+        <p class="text-sm text-gray-400 mt-1">Historical sprint performance and trends</p>
+      </div>
+      <button onclick="openSprintModal()" class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        Log Sprint
+      </button>
+    </div>
+
+    <!-- Velocity metrics -->
+    <div class="grid grid-cols-3 gap-4 mb-8">
+      ${kpiCard('Avg Velocity', vel + ' pts', completedSprints.length + ' sprints sampled', '📈')}
+      ${kpiCard('Commitment Rate', reliability + '%', 'completed vs committed', '🎯')}
+      ${kpiCard('Suggested Commit', Math.round(vel * 0.85) + ' pts', '85% of avg velocity', '✅')}
+    </div>
+
+    <!-- Chart -->
+    <div class="bg-gray-900 border border-gray-800 rounded-2xl p-6 mb-6">
+      <h2 class="text-sm font-semibold text-gray-300 mb-4">Velocity Chart</h2>
+      <div class="relative h-64"><canvas id="velocityChart"></canvas></div>
+    </div>
+
+    <!-- Sprint table -->
+    <div class="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="border-b border-gray-800 text-xs text-gray-500 uppercase tracking-wide">
+            <th class="text-left px-5 py-3 font-medium">Sprint</th>
+            <th class="text-left px-5 py-3 font-medium">Goal</th>
+            <th class="text-left px-5 py-3 font-medium">Dates</th>
+            <th class="text-center px-5 py-3 font-medium">Committed</th>
+            <th class="text-center px-5 py-3 font-medium">Completed</th>
+            <th class="text-center px-5 py-3 font-medium">Rate</th>
+            <th class="px-5 py-3"></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${state.sprints.slice().reverse().map(sprint => {
+            const isActive = sprint.completed === null
+            const rate = sprint.completed !== null ? Math.round(sprint.completed / sprint.committed * 100) : null
+            const rateColor = rate === null ? '' : rate >= 90 ? 'text-green-400' : rate >= 75 ? 'text-yellow-400' : 'text-red-400'
+            return `
+            <tr class="border-b border-gray-800/50 hover:bg-gray-800/30 group transition-colors">
+              <td class="px-5 py-3">
+                <div class="flex items-center gap-2">
+                  <span class="font-semibold text-white">${sprint.name}</span>
+                  ${isActive ? '<span class="text-xs bg-green-900/50 text-green-400 px-1.5 py-0.5 rounded-full">Active</span>' : ''}
+                </div>
+              </td>
+              <td class="px-5 py-3 text-gray-400 text-xs max-w-48 truncate">${sprint.goal}</td>
+              <td class="px-5 py-3 text-xs text-gray-400">${sprint.startDate} → ${sprint.endDate}</td>
+              <td class="px-5 py-3 text-center font-mono text-gray-300">${sprint.committed}</td>
+              <td class="px-5 py-3 text-center font-mono ${sprint.completed !== null ? 'text-white font-semibold' : 'text-gray-600'}">${sprint.completed ?? '—'}</td>
+              <td class="px-5 py-3 text-center font-semibold ${rateColor}">${rate !== null ? rate + '%' : '—'}</td>
+              <td class="px-5 py-3">
+                <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity justify-end">
+                  <button onclick="openSprintModal('${sprint.id}')" class="p-1 rounded hover:bg-gray-700 text-gray-400 hover:text-white">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                  </button>
+                  <button onclick="deleteItem('sprints','${sprint.id}')" class="p-1 rounded hover:bg-red-900/30 text-gray-400 hover:text-red-400">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                  </button>
+                </div>
+              </td>
+            </tr>`
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>`
+}
+
+// ─────────────────────────────────────── CHART ───────────────────────────────────────
+
+function initChart() {
+  const canvas = document.getElementById('velocityChart')
+  if (!canvas) return
+
+  const completed = state.sprints.filter(s => s.completed !== null)
+  const active = state.sprints.filter(s => s.completed === null)
+  const allLabels = state.sprints.map(s => s.name)
+  const committedData = state.sprints.map(s => s.committed)
+  const completedData = state.sprints.map(s => s.completed)
+
+  velocityChart = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: allLabels,
+      datasets: [
+        {
+          label: 'Committed',
+          data: committedData,
+          backgroundColor: 'rgba(99,102,241,0.25)',
+          borderColor: 'rgba(99,102,241,0.7)',
+          borderWidth: 1.5,
+          borderRadius: 4,
+        },
+        {
+          label: 'Completed',
+          data: completedData,
+          backgroundColor: 'rgba(99,102,241,0.8)',
+          borderColor: 'rgba(99,102,241,1)',
+          borderWidth: 1.5,
+          borderRadius: 4,
+        },
+        {
+          label: 'Avg Velocity',
+          data: allLabels.map(() => avgVelocity()),
+          type: 'line',
+          borderColor: 'rgba(52,211,153,0.8)',
+          borderWidth: 2,
+          borderDash: [4, 4],
+          pointRadius: 0,
+          fill: false,
+          tension: 0,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: '#9ca3af', font: { size: 11 }, boxWidth: 10 } },
+        tooltip: { backgroundColor: '#1f2937', titleColor: '#fff', bodyColor: '#9ca3af' }
+      },
+      scales: {
+        x: { ticks: { color: '#6b7280', font: { size: 11 } }, grid: { color: 'rgba(255,255,255,0.04)' } },
+        y: { ticks: { color: '#6b7280', font: { size: 11 } }, grid: { color: 'rgba(255,255,255,0.06)' }, beginAtZero: true }
+      }
+    }
+  })
+}
+
+// ─────────────────────────────────────── MODALS ───────────────────────────────────────
+
+function openModal(title, body) {
+  document.getElementById('modal-title').textContent = title
+  document.getElementById('modal-body').innerHTML = body
+  document.getElementById('modal').classList.remove('hidden')
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.add('hidden')
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal() })
+document.getElementById('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal() })
+
+// ── Initiative Modal ──
+
+function openInitiativeModal(id) {
+  const init = id ? state.initiatives.find(i => i.id === id) : null
+  openModal(init ? 'Edit Initiative' : 'New Initiative', `
+    <form onsubmit="saveInitiative(event, '${id || ''}')">
+      <div class="space-y-4">
+        ${field('Name', 'name', 'text', init?.name || '', true)}
+        ${field('Description', 'description', 'textarea', init?.description || '')}
+        <div class="grid grid-cols-2 gap-4">
+          ${selectField('Status', 'status', ['planning','in-progress','done','cancelled'], init?.status || 'planning')}
+          ${field('Target Quarter', 'quarter', 'text', init?.quarter || 'Q2 2026')}
+        </div>
+        ${field('Owner', 'owner', 'text', init?.owner || '')}
+      </div>
+      ${formButtons()}
+    </form>`)
+}
+
+function saveInitiative(e, id) {
+  e.preventDefault()
+  const f = e.target
+  const data = { name: f.name.value.trim(), description: f.description.value.trim(), status: f.status.value, quarter: f.quarter.value.trim(), owner: f.owner.value.trim() }
+  if (!data.name) return
+  if (id) { Object.assign(state.initiatives.find(i => i.id === id), data) }
+  else { state.initiatives.push({ id: uid(), ...data }) }
+  saveState(); closeModal(); render()
+}
+
+// ── Epic Modal ──
+
+function openEpicModal(id) {
+  const epic = id ? state.epics.find(e => e.id === id) : null
+  openModal(epic ? 'Edit Epic' : 'New Epic', `
+    <form onsubmit="saveEpic(event, '${id || ''}')">
+      <div class="space-y-4">
+        ${field('Name', 'ename', 'text', epic?.name || '', true)}
+        ${field('Description', 'description', 'textarea', epic?.description || '')}
+        <div class="grid grid-cols-2 gap-4">
+          ${selectField('Initiative', 'initiativeId', state.initiatives.map(i => ({ value: i.id, label: i.name })), epic?.initiativeId || '')}
+          ${selectField('Status', 'status', ['backlog','planning','in-progress','review','done'], epic?.status || 'backlog')}
+        </div>
+        ${selectField('Story Points (total estimate)', 'points', [8,13,21,34,55,89].map(v => ({ value: v, label: v + ' pts' })), epic?.points || 13)}
+      </div>
+      ${formButtons()}
+    </form>`)
+}
+
+function saveEpic(e, id) {
+  e.preventDefault()
+  const f = e.target
+  const data = { name: f.ename.value.trim(), description: f.description.value.trim(), initiativeId: f.initiativeId.value, status: f.status.value, points: parseInt(f.points.value) }
+  if (!data.name) return
+  if (id) { Object.assign(state.epics.find(ep => ep.id === id), data) }
+  else { state.epics.push({ id: uid(), ...data }) }
+  saveState(); closeModal(); render()
+}
+
+// ── Story Modal ──
+
+function openStoryModal(id) {
+  const story = id ? state.stories.find(s => s.id === id) : null
+  openModal(story ? 'Edit Story' : 'New Story', `
+    <form onsubmit="saveStory(event, '${id || ''}')">
+      <div class="space-y-4">
+        ${field('Title', 'title', 'text', story?.title || '', true)}
+        <div class="grid grid-cols-2 gap-4">
+          ${selectField('Epic', 'epicId', state.epics.map(e => ({ value: e.id, label: e.name })), story?.epicId || '')}
+          ${selectField('Sprint', 'sprintId', [{ value: '', label: 'Backlog' }, ...state.sprints.map(s => ({ value: s.id, label: s.name }))], story?.sprintId || '')}
+        </div>
+        <div class="grid grid-cols-3 gap-4">
+          ${selectField('Status', 'status', ['backlog','in-progress','review','done','cancelled'], story?.status || 'backlog')}
+          ${selectField('Priority', 'priority', ['critical','high','medium','low'], story?.priority || 'medium')}
+          ${selectField('Points', 'points', FIB.map(v => ({ value: v, label: v + ' pts' })), story?.points || 3)}
+        </div>
+      </div>
+      ${formButtons()}
+    </form>`)
+}
+
+function saveStory(e, id) {
+  e.preventDefault()
+  const f = e.target
+  const data = { title: f.title.value.trim(), epicId: f.epicId.value, sprintId: f.sprintId.value || null, status: f.status.value, priority: f.priority.value, points: parseInt(f.points.value) }
+  if (!data.title) return
+  if (id) { Object.assign(state.stories.find(s => s.id === id), data) }
+  else { state.stories.push({ id: uid(), ...data }) }
+  saveState(); closeModal(); render()
+}
+
+// ── Sprint Modal ──
+
+function openSprintModal(id) {
+  const sprint = id ? state.sprints.find(s => s.id === id) : null
+  openModal(sprint ? 'Edit Sprint' : 'Log Sprint', `
+    <form onsubmit="saveSprint(event, '${id || ''}')">
+      <div class="space-y-4">
+        ${field('Sprint Name', 'name', 'text', sprint?.name || 'Sprint ' + (state.sprints.length + 1), true)}
+        ${field('Sprint Goal', 'goal', 'text', sprint?.goal || '')}
+        <div class="grid grid-cols-2 gap-4">
+          ${field('Start Date', 'startDate', 'date', sprint?.startDate || '')}
+          ${field('End Date', 'endDate', 'date', sprint?.endDate || '')}
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          ${field('Committed Points', 'committed', 'number', sprint?.committed || '')}
+          ${field('Completed Points (leave blank if active)', 'completed', 'number', sprint?.completed ?? '')}
+        </div>
+      </div>
+      ${formButtons()}
+    </form>`)
+}
+
+function saveSprint(e, id) {
+  e.preventDefault()
+  const f = e.target
+  const completedRaw = f.completed.value.trim()
+  const data = { name: f.name.value.trim(), goal: f.goal.value.trim(), startDate: f.startDate.value, endDate: f.endDate.value, committed: parseInt(f.committed.value) || 0, completed: completedRaw === '' ? null : parseInt(completedRaw) }
+  if (!data.name) return
+  if (id) { Object.assign(state.sprints.find(s => s.id === id), data) }
+  else { state.sprints.push({ id: uid(), ...data }) }
+  saveState(); closeModal(); render()
+}
+
+// ─────────────────────────────────────── FORM HELPERS ───────────────────────────────────────
+
+function field(label, name, type, value, required = false) {
+  if (type === 'textarea') {
+    return `<div>
+      <label class="block text-xs font-medium text-gray-400 mb-1.5">${label}</label>
+      <textarea name="${name}" rows="2" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 resize-none">${value}</textarea>
+    </div>`
+  }
+  return `<div>
+    <label class="block text-xs font-medium text-gray-400 mb-1.5">${label}</label>
+    <input type="${type}" name="${name}" value="${value}" ${required ? 'required' : ''} class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500" />
+  </div>`
+}
+
+function selectField(label, name, options, selected) {
+  const opts = options.map(o => {
+    const val = typeof o === 'string' ? o : o.value
+    const lbl = typeof o === 'string' ? o : o.label
+    return `<option value="${val}" ${String(val) === String(selected) ? 'selected' : ''}>${lbl}</option>`
+  }).join('')
+  return `<div>
+    <label class="block text-xs font-medium text-gray-400 mb-1.5">${label}</label>
+    <select name="${name}" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">${opts}</select>
+  </div>`
+}
+
+function formButtons() {
+  return `<div class="flex gap-3 justify-end mt-6">
+    <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm text-gray-400 hover:text-white transition-colors">Cancel</button>
+    <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg transition-colors">Save</button>
+  </div>`
+}
+
+// ─────────────────────────────────────── DELETE ───────────────────────────────────────
+
+function deleteItem(collection, id) {
+  const names = { initiatives: 'initiative', epics: 'epic', stories: 'story', sprints: 'sprint' }
+  if (!confirm(`Delete this ${names[collection]}?`)) return
+  state[collection] = state[collection].filter(item => item.id !== id)
+  saveState(); render()
+}
+
+// ─────────────────────────────────────── EMPTY STATE ───────────────────────────────────────
+
+function emptyState(title, sub) {
+  return `<div class="text-center py-16 text-gray-500">
+    <div class="text-4xl mb-3">📭</div>
+    <p class="font-medium text-gray-400">${title}</p>
+    <p class="text-sm mt-1">${sub}</p>
+  </div>`
+}
+
+// ─────────────────────────────────────── BOOT ───────────────────────────────────────
+
+loadState()
+setView('overview')
+</script>
+</body>
+</html>
